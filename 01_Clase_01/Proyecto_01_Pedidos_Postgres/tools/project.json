@@ -1,0 +1,20 @@
+{
+  "database": "devsenior_pedidos",
+  "db_port": 5432,
+  "title": "Gestión de pedidos",
+  "endpoint": "orders",
+  "statuses": [
+    "PAID",
+    "PENDING",
+    "CANCELLED"
+  ],
+  "table": "orders",
+  "relation": "customers",
+  "fk": "customer_id",
+  "code": "order_number",
+  "label": "customer",
+  "json_code": "orderNumber",
+  "value": "total_cents",
+  "json_value": "totalCents",
+  "default_mode": "refactored"
+}

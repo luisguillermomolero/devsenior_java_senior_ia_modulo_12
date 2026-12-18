@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos · DevSenior</title>
+<style>
+  :root {font-family:system-ui,sans-serif;color:#172e39;background:#f1f6f7}
+  body {max-width:58rem;margin:3rem auto;padding:0 1rem}
+  header {border-top:5px solid #21675d;padding-top:1rem}
+  h1 {font-size:clamp(1.7rem,5vw,2.7rem);margin:.5rem 0}
+  section {background:#fff;padding:1.25rem;border:1px solid #c8dcdf;border-radius:.5rem}
+  select {font:inherit;padding:.35rem .5rem}
+  table {width:100%;border-collapse:collapse;text-align:left}
+  th,td {padding:.6rem;border-bottom:1px solid #dce7e8}
+  [role=alert] {color:#8d2929}
+</style>
+<header><p>DevSenior Java</p><h1>Gestión de pedidos</h1></header>
+<main>
+<section aria-label="Resultado de la consulta">
+  <label for="status">Estado</label>
+  <select id="status">
+    <option value="PAID">Pagados</option>
+    <option value="PENDING">Pendientes</option>
+    <option value="CANCELLED">Cancelados</option>
+  </select>
+  <p id="summary" role="status"></p>
+  <p id="error" role="alert"></p>
+  <table><thead><tr><th scope="col">Número de pedido</th><th scope="col">Cliente</th><th scope="col">Total (centavos)</th></tr></thead>
+  <tbody id="orders"></tbody></table>
+</section>
+</main>
+<script>
+const statusFilter = document.querySelector('#status');
+const list = document.querySelector('#orders');
+const summary = document.querySelector('#summary');
+const error = document.querySelector('#error');
+const number = new Intl.NumberFormat('es-CO');
+let activeRequest;
+
+async function loadOrders() {
+  activeRequest?.abort();
+  const controller = new AbortController();
+  activeRequest = controller;
+  const query = new URLSearchParams({status: statusFilter.value});
+  list.replaceChildren();
+  error.textContent = '';
+  summary.textContent = 'Cargando registros…';
+  try {
+    const responses = await Promise.all(['orders', 'summary'].map(route =>
+      fetch('/api/' + route + '?' + query, {signal: controller.signal})));
+    const failed = responses.find(response => !response.ok);
+    if (failed) {
+      const id = failed.headers.get('X-Request-ID');
+      throw new Error('HTTP ' + failed.status + (id ? ' · Solicitud ' + id : ''));
+    }
+    const [{orders: items}, totals] = await Promise.all(responses.map(response => response.json()));
+    if (activeRequest !== controller) return;
+    summary.textContent = number.format(totals.count) + ' registros · total ' +
+      number.format(totals.total) + '.';
+    for (const order of items.slice(0, 25)) {
+      const row = list.insertRow();
+      for (const value of [order.orderNumber, order.customer, number.format(order.totalCents)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    if (items.length > 25) summary.textContent += ' Se muestran los primeros 25.';
+  } catch (cause) {
+    if (activeRequest !== controller) return;
+    summary.textContent = '';
+    error.textContent = 'No se pudo cargar la consulta. ' + cause.message;
+  }
+}
+statusFilter.addEventListener('change', loadOrders);
+loadOrders();
+</script>
+</html>
